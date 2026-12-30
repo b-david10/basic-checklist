@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Checklist</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    :root {
+      --bg: #0a0a0a;
+      --surface: #161616;
+      --surface-hover: #1f1f1f;
+      --border: #262626;
+      --text: #f5f5f5;
+      --text-muted: #8a8a8a;
+      --accent: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100dvh;
+      padding: env(safe-area-inset-top) 16px 100px 16px;
+      user-select: none;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 4px 16px;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 10;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .counter {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .clear-btn {
+      background: rgba(239, 68, 68, 0.12);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+      transition: opacity 0.15s;
+    }
+
+    .clear-btn.visible {
+      display: inline-block;
+    }
+
+    .clear-btn:active {
+      opacity: 0.7;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      margin-top: 80px;
+      font-size: 15px;
+    }
+
+    .task {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      transition: opacity 0.2s, transform 0.15s, border-color 0.2s;
+      touch-action: pan-y;
+    }
+
+    .task.done {
+      opacity: 0.45;
+    }
+
+    .task.dragging {
+      opacity: 0.9;
+      border-color: var(--text-muted);
+      background: var(--surface-hover);
+      transform: scale(1.02);
+      z-index: 50;
+      position: relative;
+    }
+
+    .checkbox {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid #444;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .task.done .checkbox {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .checkbox svg {
+      width: 14px;
+      height: 14px;
+      stroke: #000;
+      stroke-width: 3;
+      fill: none;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: all 0.15s;
+    }
+
+    .task.done .checkbox svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .task-content {
+      flex: 1;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .task-title {
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.35;
+      word-wrap: break-word;
+    }
+
+    .task.done .task-title {
+      text-decoration: line-through;
+    }
+
+    .task-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-top: 3px;
+      line-height: 1.35;
+      word-wrap: break-word;
+    }
+
+    .drag-handle {
+      color: #555;
+      padding: 6px 4px;
+      cursor: grab;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+      color: var(--text);
+    }
+
+    /* Lebegő + gomb */
+    .fab {
+      position: fixed;
+      right: 20px;
+      bottom: calc(24px + env(safe-area-inset-bottom));
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--text);
+      color: var(--bg);
+      border: none;
+      font-size: 32px;
+      font-weight: 400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+      cursor: pointer;
+      z-index: 20;
+      transition: transform 0.12s;
+    }
+
+    .fab:active {
+      transform: scale(0.92);
+    }
+
+    /* Feladat hozzáadó modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 500px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal input,
+    .modal textarea {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-family: inherit;
+      padding: 14px;
+      outline: none;
+    }
+
+    .modal input {
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    .modal textarea {
+      font-size: 14px;
+      resize: none;
+      min-height: 76px;
+    }
+
+    .modal input:focus,
+    .modal textarea:focus {
+      border-color: #555;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn-cancel,
+    .btn-save {
+      flex: 1;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-cancel {
+      background: #242424;
+      color: var(--text-muted);
+    }
+
+    .btn-save {
+      background: var(--text);
+      color: var(--bg);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-wrap">
+      <h1>Checklist</h1>
+      <span class="counter" id="counter"></span>
+    </div>
+    <button class="clear-btn" id="clearDoneBtn">Készek törlése</button>
+  </header>
+
+  <main class="list" id="taskList"></main>
+
+  <button class="fab" id="addBtn" aria-label="Új feladat">+</button>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal">
+      <input type="text" id="taskTitleInput" placeholder="Feladat neve..." autocomplete="off" />
+      <textarea id="taskDescInput" placeholder="Extra leírás (opcionális)..."></textarea>
+      <div class="modal-actions">
+        <button class="btn-cancel" id="cancelBtn">Mégse</button>
+        <button class="btn-save" id="saveBtn">Hozzáadás</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'minimal_checklist_v1';
+    let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+    const taskList = document.getElementById('taskList');
+    const counter = document.getElementById('counter');
+    const clearDoneBtn = document.getElementById('clearDoneBtn');
+    const addBtn = document.getElementById('addBtn');
+    const modalBackdrop = document.getElementById('modalBackdrop');
+    const taskTitleInput = document.getElementById('taskTitleInput');
+    const taskDescInput = document.getElementById('taskDescInput');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const saveBtn = document.getElementById('saveBtn');
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      render();
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function render() {
+      const doneCount = tasks.filter(t => t.done).length;
+      counter.textContent = tasks.length ? `${doneCount}/${tasks.length}` : '';
+      clearDoneBtn.classList.toggle('visible', doneCount > 0);
+
+      if (tasks.length === 0) {
+        taskList.innerHTML = '<div class="empty-state">Nincs aktív feladat. Nyomd meg a + gombot.</div>';
+        return;
+      }
+
+      taskList.innerHTML = tasks.map((task, index) => `
+        <div class="task ${task.done ? 'done' : ''}" data-index="${index}">
+          <div class="checkbox" data-action="toggle">
+            <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </div>
+          <div class="task-content" data-action="toggle">
+            <div class="task-title">${escapeHtml(task.title)}</div>
+            ${task.desc ? `<div class="task-desc">${escapeHtml(task.desc)}</div>` : ''}
+          </div>
+          <div class="drag-handle" aria-label="Átrendezés">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="8" x2="20" y2="8"></line>
+              <line x1="4" y1="16" x2="20" y2="16"></line>
+            </svg>
+          </div>
+        </div>
+      `).join('');
+
+      attachDragHandlers();
+    }
+
+    // Kipipálás
+    taskList.addEventListener('click', (e) => {
+      const toggleTarget = e.target.closest('[data-action="toggle"]');
+      if (!toggleTarget) return;
+      const taskEl = toggleTarget.closest('.task');
+      const idx = Number(taskEl.dataset.index);
+      tasks[idx].done = !tasks[idx].done;
+      save();
+    });
+
+    // Készek törlése
+    clearDoneBtn.addEventListener('click', () => {
+      tasks = tasks.filter(t => !t.done);
+      save();
+    });
+
+    // Modal kezelés
+    function openModal() {
+      modalBackdrop.classList.add('open');
+      taskTitleInput.value = '';
+      taskDescInput.value = '';
+      setTimeout(() => taskTitleInput.focus(), 50);
+    }
+
+    function closeModal() {
+      modalBackdrop.classList.remove('open');
+    }
+
+    function addTask() {
+      const title = taskTitleInput.value.trim();
+      const desc = taskDescInput.value.trim();
+      if (!title) return;
+      tasks.push({ id: Date.now(), title, desc, done: false });
+      closeModal();
+      save();
+    }
+
+    addBtn.addEventListener('click', openModal);
+    cancelBtn.addEventListener('click', closeModal);
+    saveBtn.addEventListener('click', addTask);
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+    taskTitleInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        addTask();
+      }
+    });
+
+    // Érintős & egeres sorrendrendezés (Pointer Events)
+    function attachDragHandlers() {
+      let dragIdx = null;
+      let draggingEl = null;
+
+      document.querySelectorAll('.drag-handle').forEach(handle => {
+        handle.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          draggingEl = handle.closest('.task');
+          dragIdx = Number(draggingEl.dataset.index);
+          draggingEl.classList.add('dragging');
+          handle.setPointerCapture(e.pointerId);
+        });
+
+        handle.addEventListener('pointermove', (e) => {
+          if (dragIdx === null) return;
+          const siblings = [...taskList.querySelectorAll('.task')];
+          const target = siblings.find(el => {
+            if (el === draggingEl) return false;
+            const box = el.getBoundingClientRect();
+            return e.clientY >= box.top && e.clientY <= box.bottom;
+          });
+
+          if (target) {
+            const targetIdx = Number(target.dataset.index);
+            const [moved] = tasks.splice(dragIdx, 1);
+            tasks.splice(targetIdx, 0, moved);
+            dragIdx = targetIdx;
+
+            if (targetIdx > Number(draggingEl.dataset.index)) {
+              target.after(draggingEl);
+            } else {
+              target.before(draggingEl);
+            }
+            [...taskList.querySelectorAll('.task')].forEach((el, i) => el.dataset.index = i);
+          }
+        });
+
+        const endDrag = () => {
+          if (dragIdx === null) return;
+          draggingEl.classList.remove('dragging');
+          dragIdx = null;
+          draggingEl = null;
+          save();
+        };
+
+        handle.addEventListener('pointerup', endDrag);
+        handle.addEventListener('pointercancel', endDrag);
+      });
+    }
+
+    // Offline működés (Service Worker)
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+
+    render();
+  </script>
+</body>
+</html>
